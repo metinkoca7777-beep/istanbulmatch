@@ -17,6 +17,7 @@ import { confetti } from './confetti';
 import { adStatus, adsEnabled, lastAdError, levelEnded, maybeInterstitial, privacyOptionsRequired, refillsAvailable, showPrivacyOptions, showRewarded } from '../platform/ads';
 import { IMGURL, imgReady } from '../assets/images';
 import { buzz } from '../platform/native';
+import { askForReview, noteLevelWon } from '../platform/review';
 import { LANDMARK } from '../map/landmarks';
 import { APP_VERSION } from '../version';
 
@@ -93,6 +94,10 @@ export class App {
     for (let i = 0; i < stars; i++) setTimeout(() => ui.star(i), 350 + i*280);
     if (stars >= 2) confetti(stars === 3 ? 160 : 90);
     levelEnded();
+    // A good win (2+ stars) is the moment to ask for a Play rating. It replaces the interstitial at this
+    // break, so the two never come together; asked when the player leaves the card, not over the stars.
+    const rate = noteLevelWon(stars, save.stars.filter(Boolean).length);
+    const leaveCard = () => rate ? askForReview() : maybeInterstitial();
     if (adsEnabled) $('doubleBtn').onclick = async () => {
       const btn = $<HTMLButtonElement>('doubleBtn'); btn.disabled = true;
       const r = await showRewarded('double');
@@ -101,8 +106,8 @@ export class App {
       grantWinReward(save, stars); this.persist(); updateBoosters(g); btn.remove();
       this.talk.say('K', 'Double helping! The bazaar is generous today!');
     };
-    if (!last) $('nextBtn').onclick = async () => { await maybeInterstitial(); const n = levelIdx + 1; this.goToMap(); setTimeout(() => this.map.centerOn(n, true), 250); setTimeout(() => this.map.openPlace(n), 900); };
-    $('mapBtn').onclick = async () => { await maybeInterstitial(); this.goToMap(); };
+    if (!last) $('nextBtn').onclick = async () => { await leaveCard(); const n = levelIdx + 1; this.goToMap(); setTimeout(() => this.map.centerOn(n, true), 250); setTimeout(() => this.map.openPlace(n), 900); };
+    $('mapBtn').onclick = async () => { await leaveCard(); this.goToMap(); };
   }
 
   showLose(){
